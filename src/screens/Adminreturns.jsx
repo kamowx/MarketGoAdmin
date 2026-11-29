@@ -693,6 +693,12 @@ function Adminreturns() {
                     <span>Адрес:</span>
                     <strong>{selectedOrder.returnPickupAddress || "—"}</strong>
                   </p>
+                  {selectedOrder.returnReason && (
+                    <p>
+                      <span>Причина возврата:</span>
+                      <strong>{selectedOrder.returnReason}</strong>
+                    </p>
+                  )}
                 </div>
 
                 {/* СУММА */}

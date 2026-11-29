@@ -77,7 +77,13 @@ function AdminLayout({ title, children }) {
           </NavLink>
 
           <NavLink to="/Adminreturns">
-            <i className="fa-solid fa-rotate-left">Возвраты товаров</i>
+            <i className="fa-solid fa-rotate-left"></i>
+            Возвраты товаров
+          </NavLink>
+
+          <NavLink to="/complaints">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+            Жалобы
           </NavLink>
         </nav>
 
