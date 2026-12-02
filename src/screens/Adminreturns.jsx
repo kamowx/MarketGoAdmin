@@ -18,7 +18,6 @@ function Adminreturns() {
   const [filter, setFilter] = useState("Все");
   const [processing, setProcessing] = useState(false);
 
-  // Проверка администратора и загрузка заказов
   const getData = async () => {
     try {
       const savedId = localStorage.getItem("id");
@@ -30,7 +29,6 @@ function Adminreturns() {
 
       const id = String(savedId).replaceAll('"', "");
 
-      // Сначала проверяем администратора
       const adminResponse = await axios.get(`${USERS_URL}/${id}`);
       const admin = adminResponse.data;
 
@@ -47,7 +45,6 @@ function Adminreturns() {
         return;
       }
 
-      // Только после проверки загружаем данные
       setAccessAllowed(true);
 
       const [usersResponse, ordersResponse] = await Promise.all([
@@ -59,7 +56,6 @@ function Adminreturns() {
 
       setUsers(allUsers);
 
-      // Показываем все заказы, по которым оформлен возврат
       const returnOrders = ordersResponse.data.filter(
         (item) =>
           item.returnPaymentStatus === "paid" ||
@@ -94,14 +90,12 @@ function Adminreturns() {
     getData();
   }, []);
 
-  // Получаем покупателя
   const getBuyer = (order) => {
     const buyerId = order.buyerid || order.buyerId || order.userId;
 
     return users.find((item) => String(item.id) === String(buyerId));
   };
 
-  // Получаем продавцов
   const getSellers = (order) => {
     const sellerIds =
       Array.isArray(order.storeOrders) && order.storeOrders.length > 0
@@ -118,7 +112,6 @@ function Adminreturns() {
       .filter(Boolean);
   };
 
-  // Получаем товары заказа
   const getOrderProducts = (order) => {
     if (Array.isArray(order.products) && order.products.length > 0) {
       return order.products;
@@ -229,8 +222,6 @@ function Adminreturns() {
         return;
       }
 
-      // Администратор только принимает решение.
-      // Повторного перевода денег здесь нет.
       const newStatus =
         decision === "accept"
           ? "Ожидание возврата"
@@ -281,7 +272,6 @@ function Adminreturns() {
     }
   };
 
-  // Поиск и фильтр
   const filteredOrders = orders.filter((order) => {
     const buyer = getBuyer(order);
 

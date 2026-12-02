@@ -11,7 +11,6 @@ function Adminpickuppointrequests() {
   const [requests, setRequests] = useState([]);
   const [selected, setSelected] = useState(null);
 
-  // Проверка администратора
   useEffect(() => {
     const id = localStorage.getItem("id");
 
@@ -20,7 +19,6 @@ function Adminpickuppointrequests() {
     }
   }, [navigate]);
 
-  // Получить заявки пунктов передачи
   const getRequests = async () => {
     try {
       const response = await axios.get(USER_URL);
@@ -46,7 +44,6 @@ function Adminpickuppointrequests() {
     getRequests();
   }, []);
 
-  // Удалить заявку
   const removeRequest = async (id) => {
     const confirmDelete = window.confirm(
       "Вы действительно хотите удалить заявку пункта передачи?",
@@ -70,7 +67,6 @@ function Adminpickuppointrequests() {
     }
   };
 
-  // Подтвердить пункт передачи
   const approveRequest = async (id) => {
     try {
       await axios.put(`${USER_URL}/${id}`, {

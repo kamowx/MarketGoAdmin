@@ -6,7 +6,6 @@ import "./App.css";
 import Adminsignup from "./screens/adminsignup";
 import Adminsignin from "./screens/adminsignin";
 import Admin from "./screens/admin";
-import AdminHome from "./screens/adminhome";
 import Adminsellerrequests from "./screens/adminsellerrequests";
 import Admincourierrequests from "./screens/admincourierrequests";
 import Adminsellers from "./screens/adminsellers";
@@ -26,7 +25,6 @@ function App() {
         <Route path="/" element={<Adminsignin />} />
 
         <Route path="/admin" element={<Admin />} />
-        <Route path="/adminhome" element={<AdminHome />} />
         <Route path="/adminsellerrequests" element={<Adminsellerrequests />} />
         <Route path="/adminsellers" element={<Adminsellers />} />
         <Route path="/admincouriers" element={<Admincouriers />} />

@@ -78,7 +78,6 @@ function Complaints() {
     );
   };
 
-  // Новые — жалобы, которые администратор ещё не рассмотрел.
   const newCount = complaints.filter(
     (item) => item.status !== "Рассмотрено",
   ).length;
@@ -95,8 +94,6 @@ function Complaints() {
         product?.status === "Заблокирован" ||
         business?.status === "Заблокирован";
 
-      // Вкладка "Заблокированные" показывает жалобы, где заблокирован товар или магазин.
-      // Вкладка "Новые" показывает только ещё не рассмотренные жалобы.
       return activeTab === "blocked"
         ? blocked
         : complaint.status !== "Рассмотрено";

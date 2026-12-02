@@ -13,7 +13,6 @@ function Adminpickup() {
   const [editing, setEditing] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Проверка наличия администратора
   useEffect(() => {
     const id = localStorage.getItem("id");
 
@@ -22,7 +21,6 @@ function Adminpickup() {
     }
   }, [navigate]);
 
-  // Получить все пункты передачи
   const getAllUser = async () => {
     try {
       const response = await axios.get(USERS_URL);
@@ -39,7 +37,6 @@ function Adminpickup() {
     }
   };
 
-  // Проверка администратора
   const checkUser = async () => {
     const savedId = localStorage.getItem("id");
 
@@ -79,7 +76,6 @@ function Adminpickup() {
     checkUser();
   }, []);
 
-  // Редактировать пункт передачи
   const updateUser = async (e) => {
     e.preventDefault();
 
@@ -100,7 +96,6 @@ function Adminpickup() {
     }
   };
 
-  // Удалить пункт передачи
   const deleteBooking = async (item) => {
     const confirmDelete = window.confirm(
       "Вы действительно хотите удалить этот пункт передачи?",

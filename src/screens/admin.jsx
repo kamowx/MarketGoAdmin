@@ -33,7 +33,6 @@ function Admin() {
   };
   //////////////
 
-  // Получение всех пользователей
   const getUsers = async () => {
     try {
       const response = await axios({

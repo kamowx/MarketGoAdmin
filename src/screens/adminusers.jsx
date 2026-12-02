@@ -20,7 +20,6 @@ function Adminusers() {
   const [users, setUsers] = useState([]);
   const [editing, setEditing] = useState(null);
 
-  // Редактировать пользователя
   const updateUser = async (e) => {
     e.preventDefault();
 
@@ -47,12 +46,10 @@ function Adminusers() {
     }
   };
 
-  // Проверка администратора
   useEffect(() => {
     (["admin"], navigate);
   }, [navigate]);
 
-  // Получить всех обычных пользователей
   const getAllUser = async () => {
     try {
       const response = await axios({
@@ -76,7 +73,6 @@ function Adminusers() {
     getAllUser();
   }, []);
 
-  // Удалить пользователя
   const deleteBooking = async (item) => {
     const confirmDelete = window.confirm(
       "Вы действительно хотите удалить этого пользователя?",

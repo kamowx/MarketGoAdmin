@@ -22,7 +22,7 @@ function Admincouriers() {
   const [editing, setEditing] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Получить всех курьеров
+  //  курьеров
   const getAllUser = async () => {
     try {
       const response = await axios.get(USERS_URL);
@@ -79,7 +79,6 @@ function Admincouriers() {
     checkUser();
   }, []);
 
-  // Редактировать курьера
   const updateUser = async (e) => {
     e.preventDefault();
 
@@ -100,7 +99,6 @@ function Admincouriers() {
     }
   };
 
-  // Удалить курьера
   const deleteBooking = async (item) => {
     const confirmDelete = window.confirm(
       "Вы действительно хотите удалить этого курьера?",

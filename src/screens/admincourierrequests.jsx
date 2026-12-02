@@ -9,7 +9,6 @@ function Admincourierrequests() {
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // Загружаем заявки курьеров
   const getRequests = async () => {
     try {
       const response = await axios.get(USER_URL);
@@ -31,14 +30,12 @@ function Admincourierrequests() {
     getRequests();
   }, []);
 
-  // Получаем дату заявки
   const getDate = (date) => {
     if (!date) return "Дата не указана";
 
     return new Date(date).toLocaleDateString("ru-RU");
   };
 
-  // Подтверждаем курьера
   const approveRequest = async (id) => {
     try {
       const courier = requests.find((item) => String(item.id) === String(id));

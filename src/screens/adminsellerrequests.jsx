@@ -52,7 +52,6 @@ function Adminsellerrequests() {
     getRequests();
   }, []);
 
-  // Удаляем заявку и магазин
   const removeRequest = async (id) => {
     try {
       const businessResponse = await axios.get(BUSINESS_URL);
@@ -61,12 +60,10 @@ function Adminsellerrequests() {
         (item) => String(item.userId) === String(id),
       );
 
-      // Удаляем магазин
       if (business) {
         await axios.delete(`${BUSINESS_URL}/${business.id}`);
       }
 
-      // Удаляем пользователя
       await axios.delete(`${USER_URL}/${id}`);
 
       setRequests((prev) => prev.filter((item) => item.id !== id));
@@ -79,7 +76,6 @@ function Adminsellerrequests() {
     }
   };
 
-  // Подтверждаем продавца
   const approveRequest = async (id) => {
     try {
       await axios.put(`${USER_URL}/${id}`, {

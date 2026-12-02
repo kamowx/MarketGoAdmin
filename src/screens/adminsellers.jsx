@@ -23,7 +23,6 @@ function Adminsellers() {
     }
   }, [navigate]);
 
-  // Получить всех продавцов
   const getAllUser = async () => {
     try {
       const response = await axios.get(USERS_URL);
@@ -38,7 +37,6 @@ function Adminsellers() {
     }
   };
 
-  // Получить все магазины
   const getBUSINES = async () => {
     try {
       const response = await axios.get(BUSINESS_URL);
@@ -51,7 +49,6 @@ function Adminsellers() {
     }
   };
 
-  // Проверка администратора
   const checkUser = async () => {
     const savedId = localStorage.getItem("id");
 
@@ -90,7 +87,6 @@ function Adminsellers() {
     checkUser();
   }, []);
 
-  // Редактировать продавца
   const updateUser = async (e) => {
     e.preventDefault();
 
@@ -113,7 +109,6 @@ function Adminsellers() {
     }
   };
 
-  // Удалить продавца
   const deleteBooking = async (item) => {
     const confirmDelete = window.confirm(
       "Вы действительно хотите удалить этого продавца?",
@@ -172,7 +167,6 @@ function Adminsellers() {
               </tr>
             ) : (
               users.map((item) => {
-                // Находим магазин этого продавца
                 const business = businesses.find(
                   (shop) =>
                     String(shop.userId) === String(item.id) ||
