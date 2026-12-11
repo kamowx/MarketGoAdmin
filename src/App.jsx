@@ -16,6 +16,8 @@ import Adminpickuppointrequests from "./screens/adminpickuppointrequests";
 import Adminpickup from "./screens/adminpickup";
 import Adminreturns from "./screens/Adminreturns";
 import Complaints from "./screens/complaints";
+import Adminmanagerrequests from "./screens/adminmanagerrequests";
+import Adminmanagers from "./screens/adminmanagers";
 
 function App() {
   return (
@@ -34,6 +36,11 @@ function App() {
         <Route path="/adminpickup" element={<Adminpickup />} />
         <Route path="/Adminreturns" element={<Adminreturns />} />
         <Route path="/complaints" element={<Complaints />} />
+        <Route path="/adminmanagers" element={<Adminmanagers />} />
+        <Route
+          path="/adminmanagerrequests"
+          element={<Adminmanagerrequests />}
+        />
         <Route
           path="/adminpickuppointrequests"
           element={<Adminpickuppointrequests />}

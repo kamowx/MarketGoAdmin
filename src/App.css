@@ -8746,3 +8746,80 @@
   color: #777;
   cursor: not-allowed;
 }
+
+/* Вкладка заявок на снятие блокировки */
+.admin-complaints-tabs {
+  flex-wrap: wrap;
+}
+
+.admin-complaints-tabs button {
+  cursor: pointer;
+}
+
+.admin-complaint-card-status span {
+  display: inline-block;
+  padding: 6px 10px;
+  background: #fff0f0;
+  color: #d92332;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.admin-complaint-block-business,
+.admin-complaint-unblock {
+  cursor: pointer;
+}
+
+.admin-complaint-block-business:disabled,
+.admin-complaint-unblock:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .admin-complaints-tabs {
+    gap: 8px;
+  }
+
+  .admin-complaints-tabs button {
+    max-width: 100%;
+  }
+}
+
+.admin-manager-top {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.admin-manager-top a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px;
+  background: #111;
+  color: #fff;
+  text-decoration: none;
+  font-size: 14px;
+  border: 1px solid #111;
+  transition: 0.2s;
+}
+
+.admin-manager-top a:hover {
+  background: #e60023;
+  border-color: #e60023;
+}
+
+.admin-manager-top i {
+  font-size: 16px;
+}
+
+@media (max-width: 600px) {
+  .admin-manager-top a {
+    flex: 1;
+    justify-content: center;
+    font-size: 12px;
+    padding: 10px;
+  }
+}

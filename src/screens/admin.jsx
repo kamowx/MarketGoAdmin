@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import axios from "axios";
 import AdminLayout from "../components/AdminLayout";
 
@@ -9,9 +9,9 @@ function Admin() {
   const [page, setPage] = useState("Главная");
   const [users, setUsers] = useState([]);
   const [applications, setApplications] = useState([]);
+  const [admin, setAdmin] = useState(null);
 
-  /////////////
-
+  // Загрузка заявок
   const getApplications = async () => {
     try {
       const response = await axios.get(
@@ -22,8 +22,9 @@ function Admin() {
         (item) =>
           (item.role === "seller" ||
             item.role === "courier" ||
-            item.role === "pickuppoint") &&
-          item.status === "Ожидание",
+            item.role === "pickuppoint" ||
+            item.role === "manager") &&
+          (item.status === "Ожидание" || item.status === "Новый"),
       );
 
       setApplications(newApplications);
@@ -31,8 +32,8 @@ function Admin() {
       console.error("Ошибка загрузки заявок:", error);
     }
   };
-  //////////////
 
+  // Загрузка пользователей
   const getUsers = async () => {
     try {
       const response = await axios({
@@ -49,9 +50,11 @@ function Admin() {
         const savedId = localStorage.getItem("id");
         const id = String(savedId).replaceAll('"', "");
 
-        const admin = response.data.find((item) => String(item.id) === id);
+        const adminUser = response.data.find((item) => String(item.id) === id);
 
-        console.log("ADMIN:", admin);
+        setAdmin(adminUser);
+
+        console.log("ADMIN:", adminUser);
       }
     } catch (error) {
       console.error("GET USERS ERROR:", error);
@@ -116,7 +119,31 @@ function Admin() {
         <i className="fa-solid fa-chart-line"></i>
       </div>
 
+      {/* Кнопки менеджеров */}
+      <div className="admin-manager-top">
+        <Link to="/adminmanagerrequests">
+          <i className="fa-solid fa-user-tie"></i>
+          Заявки менеджеров
+        </Link>
+
+        <Link to="/adminmanagers">
+          <i className="fa-solid fa-users-gear"></i>
+          Менеджеры
+        </Link>
+      </div>
+
       <div className="admin-stats">
+        <div className="admin-stat-card">
+          <div className="admin-stat-icon black">
+            <i className="fa-solid fa-usd"></i>
+          </div>
+
+          <div>
+            <p>Доход</p>
+            <h2>{Number(admin?.balance || 0).toLocaleString("ru-RU")} сом</h2>
+          </div>
+        </div>
+
         <div className="admin-stat-card">
           <div className="admin-stat-icon black">
             <i className="fa-solid fa-users"></i>
@@ -125,6 +152,17 @@ function Admin() {
           <div>
             <p>Всего пользователей</p>
             <h2>{users.length}</h2>
+          </div>
+        </div>
+
+        <div className="admin-stat-card">
+          <div className="admin-stat-icon blue">
+            <i className="fa-solid fa-users"></i>
+          </div>
+
+          <div>
+            <p>Мененджеры товарова</p>
+            <h2>{users.filter((item) => item.role === "manager").length}</h2>
           </div>
         </div>
 
@@ -160,6 +198,7 @@ function Admin() {
             <h2>{users.filter((item) => item.role === "courier").length}</h2>
           </div>
         </div>
+
         <div className="admin-stat-card">
           <div className="admin-stat-icon orange">
             <i className="fa-solid fa-box"></i>
@@ -219,7 +258,11 @@ function Admin() {
                           ? "Продавец"
                           : item.role === "courier"
                             ? "Курьер"
-                            : "Пункт передачи"}
+                            : item.role === "pickuppoint"
+                              ? "Пункт передачи"
+                              : item.role === "manager"
+                                ? "Менеджер"
+                                : "Неизвестная роль"}
                       </span>
                     </td>
 
@@ -238,7 +281,9 @@ function Admin() {
                               ? "/adminsellerrequests"
                               : item.role === "courier"
                                 ? "/admincourierrequests"
-                                : "/adminpickuppointrequests",
+                                : item.role === "pickuppoint"
+                                  ? "/adminpickuppointrequests"
+                                  : "/adminmanagerrequests",
                           )
                         }
                       >
