@@ -20,6 +20,8 @@ function Complaints() {
   const [blocking, setBlocking] = useState(false);
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("new");
+  const [levelFilter, setLevelFilter] = useState(1);
+  const [reviewLevelFilter, setReviewLevelFilter] = useState(1);
 
   // ПОЛУЧЕНИЕ ДАННЫХ
   const getData = async () => {
@@ -38,12 +40,86 @@ function Complaints() {
         Array.isArray(complaintsRes.data) ? complaintsRes.data : [],
       );
 
-      setUsers(Array.isArray(usersRes.data) ? usersRes.data : []);
+      let loadedUsers = Array.isArray(usersRes.data) ? usersRes.data : [];
+      const usersNow = new Date();
+
+      loadedUsers = await Promise.all(
+        loadedUsers.map(async (person) => {
+          if (
+            person.reviewStatus !== "Заблокирован" ||
+            !person.reviewBlockUntil
+          ) {
+            return person;
+          }
+
+          const blockUntil = new Date(person.reviewBlockUntil);
+          if (!Number.isNaN(blockUntil.getTime()) && blockUntil <= usersNow) {
+            try {
+              const response = await axios.put(`${USERS_URL}/${person.id}`, {
+                ...person,
+                reviewStatus: "Активен",
+                reviewBlockUntil: "",
+              });
+              return response.data;
+            } catch (error) {
+              console.log(
+                "Не удалось автоматически снять блокировку комментариев:",
+                error,
+              );
+              return person;
+            }
+          }
+          return person;
+        }),
+      );
+
+      setUsers(loadedUsers);
       setProducts(Array.isArray(productsRes.data) ? productsRes.data : []);
 
-      setBusinesses(
-        Array.isArray(businessesRes.data) ? businessesRes.data : [],
+      let loadedBusinesses = Array.isArray(businessesRes.data)
+        ? businessesRes.data
+        : [];
+
+      const now = new Date();
+
+      loadedBusinesses = await Promise.all(
+        loadedBusinesses.map(async (business) => {
+          if (
+            business.status !== "Заблокирован" ||
+            !business.complaintsBlockUntil
+          ) {
+            return business;
+          }
+
+          const blockUntil = new Date(business.complaintsBlockUntil);
+
+          if (!Number.isNaN(blockUntil.getTime()) && blockUntil <= now) {
+            try {
+              const response = await axios.put(
+                `${BUSINESS_URL}/${business.id}`,
+                {
+                  ...business,
+                  status: "Активен",
+                  complaintsBlockUntil: "",
+                },
+              );
+
+              return response.data;
+            } catch (error) {
+              console.log(
+                "Не удалось автоматически снять блокировку:",
+                business.id,
+                error,
+              );
+              return business;
+            }
+          }
+
+          return business;
+        }),
       );
+
+      setBusinesses(loadedBusinesses);
     } catch (error) {
       console.log("Ошибка загрузки жалоб:", error);
       alert("Не удалось загрузить жалобы");
@@ -56,10 +132,117 @@ function Complaints() {
     getData();
   }, []);
 
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      const now = new Date();
+
+      const expiredBusinesses = businesses.filter((business) => {
+        if (
+          business.status !== "Заблокирован" ||
+          !business.complaintsBlockUntil
+        ) {
+          return false;
+        }
+
+        const blockUntil = new Date(business.complaintsBlockUntil);
+        return !Number.isNaN(blockUntil.getTime()) && blockUntil <= now;
+      });
+
+      if (expiredBusinesses.length === 0) return;
+
+      const updatedBusinesses = await Promise.all(
+        expiredBusinesses.map(async (business) => {
+          try {
+            const response = await axios.put(`${BUSINESS_URL}/${business.id}`, {
+              ...business,
+              status: "Активен",
+              complaintsBlockUntil: "",
+            });
+            return response.data;
+          } catch (error) {
+            console.log(
+              "Не удалось снять блокировку магазина:",
+              business.id,
+              error,
+            );
+            return null;
+          }
+        }),
+      );
+
+      const updatedMap = new Map(
+        updatedBusinesses
+          .filter(Boolean)
+          .map((business) => [String(business.id), business]),
+      );
+
+      if (updatedMap.size > 0) {
+        setBusinesses((prev) =>
+          prev.map(
+            (business) => updatedMap.get(String(business.id)) || business,
+          ),
+        );
+      }
+    }, 60000);
+
+    return () => clearInterval(timer);
+  }, [businesses]);
+
+  // АВТОМАТИЧЕСКОЕ СНЯТИЕ БЛОКИРОВКИ КОММЕНТАРИЕВ ПО ИСТЕЧЕНИИ СРОКА
+  useEffect(() => {
+    const timer = setInterval(async () => {
+      const now = new Date();
+      const expiredUsers = users.filter((person) => {
+        if (
+          person.reviewStatus !== "Заблокирован" ||
+          !person.reviewBlockUntil
+        ) {
+          return false;
+        }
+        const blockUntil = new Date(person.reviewBlockUntil);
+        return !Number.isNaN(blockUntil.getTime()) && blockUntil <= now;
+      });
+
+      if (expiredUsers.length === 0) return;
+
+      const updatedUsers = await Promise.all(
+        expiredUsers.map(async (person) => {
+          try {
+            const response = await axios.put(`${USERS_URL}/${person.id}`, {
+              ...person,
+              reviewStatus: "Активен",
+              reviewBlockUntil: "",
+            });
+            return response.data;
+          } catch (error) {
+            console.log("Не удалось снять блокировку комментариев:", error);
+            return null;
+          }
+        }),
+      );
+
+      const updatedMap = new Map(
+        updatedUsers
+          .filter(Boolean)
+          .map((person) => [String(person.id), person]),
+      );
+
+      if (updatedMap.size > 0) {
+        setUsers((prev) =>
+          prev.map((person) => updatedMap.get(String(person.id)) || person),
+        );
+      }
+    }, 60000);
+
+    return () => clearInterval(timer);
+  }, [users]);
+
   // ПОЛУЧЕНИЕ ДАННЫХ ЖАЛОБЫ
   const getComplaintDetails = (complaint) => {
     const buyer = users.find(
-      (item) => String(item.id) === String(complaint.userId),
+      (item) =>
+        String(item.id) === String(complaint.userId) ||
+        String(item.uid) === String(complaint.userId),
     );
 
     const product = products.find(
@@ -71,14 +254,34 @@ function Complaints() {
     );
 
     const seller = users.find(
-      (item) => String(item.id) === String(complaint.sellerId),
+      (item) =>
+        String(item.id) === String(complaint.sellerId) ||
+        String(item.uid) === String(complaint.sellerId),
     );
 
-    return { buyer, product, business, seller };
+    const review = Array.isArray(business?.review)
+      ? business.review[Number(complaint.reviewIndex)]
+      : null;
+
+    const reviewAuthorId =
+      review && typeof review === "object"
+        ? review.userId || review.uid || complaint.reviewAuthorId || ""
+        : complaint.reviewAuthorId || "";
+
+    const reviewAuthor = users.find(
+      (item) =>
+        String(item.id) === String(reviewAuthorId) ||
+        String(item.uid) === String(reviewAuthorId),
+    );
+
+    return { buyer, product, business, seller, review, reviewAuthor };
   };
 
   // ПРОВЕРКА БЛОКИРОВКИ
   const isComplaintBlocked = (complaint) => {
+    if (complaint.type === "review" || complaint.targetType === "review") {
+      return false;
+    }
     const { product, business } = getComplaintDetails(complaint);
 
     return (
@@ -86,8 +289,19 @@ function Complaints() {
     );
   };
 
-  const newCount = complaints.filter(
+  const reviewComplaints = complaints.filter(
+    (item) => item.type === "review" || item.targetType === "review",
+  );
+
+  const reviewCount = reviewComplaints.filter(
     (item) => item.status !== "Рассмотрено",
+  ).length;
+
+  const newCount = complaints.filter(
+    (item) =>
+      item.type !== "review" &&
+      item.targetType !== "review" &&
+      item.status !== "Рассмотрено",
   ).length;
 
   const blockedCount = complaints.filter((item) =>
@@ -101,6 +315,9 @@ function Complaints() {
   // ФИЛЬТРАЦИЯ ЖАЛОБ
   const filteredComplaints = useMemo(() => {
     let result = complaints.filter((complaint) => {
+      if (complaint.type === "review" || complaint.targetType === "review") {
+        return false;
+      }
       const { product, business } = getComplaintDetails(complaint);
 
       const blocked =
@@ -133,6 +350,8 @@ function Complaints() {
         business?.name,
         seller?.firstname,
         seller?.lastname,
+        complaint.reviewText,
+        complaint.reviewAuthor,
       ]
         .filter(Boolean)
         .join(" ")
@@ -140,6 +359,102 @@ function Complaints() {
         .includes(value);
     });
   }, [complaints, users, products, businesses, search, activeTab]);
+
+  const filteredReviewComplaints = reviewComplaints.filter((complaint) => {
+    if (activeTab === "reviews" && complaint.status === "Рассмотрено") {
+      return false;
+    }
+    const { buyer, product, business, reviewAuthor } =
+      getComplaintDetails(complaint);
+    const value = search.trim().toLowerCase();
+    if (!value) return true;
+    return [
+      complaint.reason,
+      complaint.reviewText,
+      complaint.reviewAuthor,
+      complaint.userId,
+      complaint.productId,
+      complaint.businessId,
+      buyer?.firstname,
+      buyer?.lastname,
+      product?.name,
+      business?.name,
+      reviewAuthor?.firstname,
+      reviewAuthor?.lastname,
+      reviewAuthor?.numberphone,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase()
+      .includes(value);
+  });
+
+  // БЛОКИРОВКА ПОЛЬЗОВАТЕЛЯ ЗА ЖАЛОБЫ НА ЕГО ОТЗЫВЫ: 3 УРОВНЯ
+  const blockReviewAuthor = async () => {
+    if (!selectedComplaint || blocking) return;
+
+    const { reviewAuthor } = getComplaintDetails(selectedComplaint);
+    if (!reviewAuthor) {
+      alert(
+        "Не удалось определить автора отзыва. Проверьте, что у отзыва сохранён userId или uid.",
+      );
+      return;
+    }
+
+    const isBlocked = reviewAuthor.reviewStatus === "Заблокирован";
+    const nextLevel = isBlocked
+      ? Number(reviewAuthor.reviewComplaintLevel || 0)
+      : Math.min(Number(reviewAuthor.reviewComplaintLevel || 0) + 1, 3);
+
+    const updatedUser = {
+      ...reviewAuthor,
+      reviewComplaintLevel: nextLevel,
+      reviewStatus: isBlocked ? "Активен" : "Заблокирован",
+      reviewBlockUntil: "",
+    };
+
+    if (!isBlocked && nextLevel < 3) {
+      const until = new Date();
+      until.setDate(until.getDate() + (nextLevel === 1 ? 10 : 30));
+      updatedUser.reviewBlockUntil = until.toISOString();
+    }
+
+    const confirmed = window.confirm(
+      isBlocked
+        ? "Снять блокировку на публикацию комментариев?"
+        : `Заблокировать публикацию комментариев автора? Уровень ${nextLevel}: ${
+            nextLevel === 1
+              ? "10 дней"
+              : nextLevel === 2
+                ? "30 дней"
+                : "навсегда"
+          }.`,
+    );
+    if (!confirmed) return;
+
+    try {
+      setBlocking(true);
+      const response = await axios.put(
+        `${USERS_URL}/${reviewAuthor.id}`,
+        updatedUser,
+      );
+      setUsers((prev) =>
+        prev.map((item) =>
+          String(item.id) === String(reviewAuthor.id) ? response.data : item,
+        ),
+      );
+      alert(
+        isBlocked
+          ? "Блокировка комментариев снята"
+          : `Автору запрещено публиковать комментарии. Уровень: ${nextLevel}`,
+      );
+    } catch (error) {
+      console.log("Ошибка блокировки автора отзыва:", error);
+      alert("Не удалось изменить блокировку автора");
+    } finally {
+      setBlocking(false);
+    }
+  };
 
   // ФОРМАТ ДАТЫ
   const formatDate = (date) => {
@@ -152,7 +467,6 @@ function Complaints() {
     return parsed.toLocaleString("ru-RU");
   };
 
-  // БЛОКИРОВКА ИЛИ СНЯТИЕ БЛОКИРОВКИ ТОВАРА / МАГАЗИНА ИЗ ЖАЛОБЫ
   const blockTarget = async (type) => {
     if (!selectedComplaint || blocking) return;
 
@@ -170,6 +484,34 @@ function Complaints() {
     const isBlocked = target.status === "Заблокирован";
     const newStatus = isBlocked ? "Активен" : "Заблокирован";
 
+    let updatedTarget = {
+      ...target,
+      status: newStatus,
+    };
+
+    // УРОВНИ БЛОКИРОВКИ  МАГАЗИНА
+    if (type === "business") {
+      if (isBlocked) {
+        //и
+        updatedTarget.complaintsBlockUntil = "";
+      } else {
+        const currentLevel = Number(target.levelcomplaints || 0);
+        const nextLevel = Math.min(currentLevel + 1, 3);
+
+        updatedTarget.levelcomplaints = nextLevel;
+
+        if (nextLevel === 1 || nextLevel === 2) {
+          const days = nextLevel === 1 ? 10 : 30;
+          const until = new Date();
+          until.setDate(until.getDate() + days);
+          updatedTarget.complaintsBlockUntil = until.toISOString();
+        } else {
+          // Третий уровень —  навсегда
+          updatedTarget.complaintsBlockUntil = "";
+        }
+      }
+    }
+
     const actionText = isBlocked
       ? `снять блокировку с ${targetName}`
       : `заблокировать ${targetName}`;
@@ -183,10 +525,7 @@ function Complaints() {
     try {
       setBlocking(true);
 
-      const response = await axios.put(`${url}/${target.id}`, {
-        ...target,
-        status: newStatus,
-      });
+      const response = await axios.put(`${url}/${target.id}`, updatedTarget);
 
       if (type === "product") {
         setProducts((prev) =>
@@ -215,7 +554,7 @@ function Complaints() {
     }
   };
 
-  // ОТМЕТИТЬ ЖАЛОБУ КАК РАССМОТРЕННУЮ
+  // ОТМЕТИТЬ  КАК РАССМОТРЕННУЮ
   const markReviewed = async () => {
     if (!selectedComplaint || blocking) return;
 
@@ -253,7 +592,7 @@ function Complaints() {
     }
   };
 
-  // ОБРАБОТКА ЗАЯВКИ НА СНЯТИЕ БЛОКИРОВКИ
+  //  ЗАЯВКИ НА СНЯТИЕ БЛОКИРОВКИ
   const handleUnblockRequest = async (action) => {
     if (!selectedUnblockBusiness || blocking) return;
 
@@ -280,6 +619,7 @@ function Complaints() {
       const response = await axios.put(`${BUSINESS_URL}/${business.id}`, {
         ...business,
         status: newStatus,
+        ...(action === "approve" ? { complaintsBlockUntil: "" } : {}),
       });
 
       setBusinesses((prev) =>
@@ -350,6 +690,31 @@ function Complaints() {
             Заявки на снятие
             <span>{unblockCount}</span>
           </button>
+
+          <button
+            className={activeTab === "reviews" ? "active" : ""}
+            onClick={() => setActiveTab("reviews")}
+          >
+            <i className="fa-solid fa-comment-dots"></i>
+            Жалобы на отзывы
+            <span>{reviewCount}</span>
+          </button>
+
+          <button
+            className={activeTab === "reviewLevels" ? "active" : ""}
+            onClick={() => setActiveTab("reviewLevels")}
+          >
+            <i className="fa-solid fa-user-lock"></i>
+            Уровни авторов
+          </button>
+
+          <button
+            className={activeTab === "levels" ? "active" : ""}
+            onClick={() => setActiveTab("levels")}
+          >
+            <i className="fa-solid fa-layer-group"></i>
+            Уровни магазинов
+          </button>
         </div>
 
         {/* ПОИСК */}
@@ -367,12 +732,340 @@ function Complaints() {
           <strong>
             {activeTab === "unblock"
               ? `Заявок: ${unblockCount}`
-              : `Жалоб: ${filteredComplaints.length}`}
+              : activeTab === "levels"
+                ? `Магазинов: ${businesses.filter((business) => Number(business.levelcomplaints || 0) === levelFilter).length}`
+                : activeTab === "reviews"
+                  ? `Жалоб на отзывы: ${filteredReviewComplaints.length}`
+                  : activeTab === "reviewLevels"
+                    ? `Авторов: ${users.filter((person) => Number(person.reviewComplaintLevel || 0) > 0).length}`
+                    : `Жалоб: ${filteredComplaints.length}`}
           </strong>
         </div>
 
-        {/* ВКЛАДКА ЗАЯВОК НА СНЯТИЕ БЛОКИРОВКИ */}
-        {activeTab === "unblock" ? (
+        {/* ЖАЛОБЫ НА ОТЗЫВЫ */}
+        {activeTab === "reviews" ? (
+          loading ? (
+            <div className="admin-complaints-empty">
+              Загрузка жалоб на отзывы...
+            </div>
+          ) : filteredReviewComplaints.length === 0 ? (
+            <div className="admin-complaints-empty">
+              <i className="fa-regular fa-folder-open"></i>
+              <h3>Жалоб на отзывы нет</h3>
+              <p>Жалобы покупателей на комментарии появятся здесь.</p>
+            </div>
+          ) : (
+            <div className="admin-complaints-list">
+              {filteredReviewComplaints.map((complaint) => {
+                const { buyer, product, business, reviewAuthor } =
+                  getComplaintDetails(complaint);
+                return (
+                  <button
+                    className="admin-complaint-card"
+                    key={complaint.id}
+                    onClick={() => setSelectedComplaint(complaint)}
+                  >
+                    <div className="admin-complaint-card-top">
+                      <span className="admin-complaint-label">
+                        ЖАЛОБА НА ОТЗЫВ #{complaint.id}
+                      </span>
+                      <span className="admin-complaint-date">
+                        {formatDate(complaint.createdAt)}
+                      </span>
+                    </div>
+                    <h3>{complaint.reason || "Причина не указана"}</h3>
+                    <p className="admin-review-complaint-text">
+                      «{complaint.reviewText || "Текст отзыва не сохранён"}»
+                    </p>
+                    <div className="admin-complaint-card-info">
+                      <span>
+                        <i className="fa-solid fa-user"></i>
+                        Автор:{" "}
+                        {reviewAuthor
+                          ? `${reviewAuthor.firstname || ""} ${reviewAuthor.lastname || ""}`.trim() ||
+                            "Пользователь"
+                          : complaint.reviewAuthor ||
+                            `ID: ${complaint.reviewAuthorId || "не найден"}`}
+                      </span>
+                      <span>
+                        <i className="fa-solid fa-flag"></i>
+                        Пожаловался:{" "}
+                        {buyer
+                          ? `${buyer.firstname || ""} ${buyer.lastname || ""}`.trim()
+                          : `ID: ${complaint.userId}`}
+                      </span>
+                      <span>
+                        <i className="fa-solid fa-box"></i>
+                        {product?.name || `Товар ID: ${complaint.productId}`}
+                      </span>
+                      <span>
+                        <i className="fa-solid fa-store"></i>
+                        {business?.name ||
+                          `Магазин ID: ${complaint.businessId}`}
+                      </span>
+                    </div>
+                    <div className="admin-complaint-card-bottom">
+                      <span>Посмотреть жалобу</span>
+                      <i className="fa-solid fa-arrow-right"></i>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )
+        ) : activeTab === "reviewLevels" ? (
+          loading ? (
+            <div className="admin-complaints-empty">Загрузка авторов...</div>
+          ) : (
+            <>
+              <div className="admin-complaint-level-filters">
+                {[1, 2, 3].map((level) => (
+                  <button
+                    key={level}
+                    className={reviewLevelFilter === level ? "active" : ""}
+                    onClick={() => setReviewLevelFilter(level)}
+                  >
+                    {level}-й уровень
+                    <span>
+                      {
+                        users.filter(
+                          (person) =>
+                            Number(person.reviewComplaintLevel || 0) === level,
+                        ).length
+                      }
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {(() => {
+                const value = search.trim().toLowerCase();
+                const levelUsers = users.filter((person) => {
+                  if (
+                    Number(person.reviewComplaintLevel || 0) !==
+                    reviewLevelFilter
+                  )
+                    return false;
+                  if (!value) return true;
+                  return [
+                    person.firstname,
+                    person.lastname,
+                    person.numberphone,
+                    person.id,
+                    person.uid,
+                    person.reviewStatus,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(value);
+                });
+                return levelUsers.length === 0 ? (
+                  <div className="admin-complaints-empty">
+                    <i className="fa-regular fa-folder-open"></i>
+                    <h3>Авторов этого уровня нет</h3>
+                    <p>
+                      Здесь будут пользователи, получившие блокировку
+                      комментариев.
+                    </p>
+                  </div>
+                ) : (
+                  <div className="admin-complaints-list">
+                    {levelUsers.map((person) => {
+                      const level = Number(person.reviewComplaintLevel || 0);
+                      const isBlocked = person.reviewStatus === "Заблокирован";
+                      return (
+                        <div
+                          className="admin-complaint-card admin-complaint-level-card"
+                          key={person.id}
+                        >
+                          <div className="admin-complaint-card-top">
+                            <span className="admin-complaint-label">
+                              {level}-Й УРОВЕНЬ БЛОКИРОВКИ КОММЕНТАРИЕВ
+                            </span>
+                            <span className="admin-complaint-date">
+                              {isBlocked ? "Заблокирован" : "Не заблокирован"}
+                            </span>
+                          </div>
+                          <h3>
+                            {`${person.firstname || ""} ${person.lastname || ""}`.trim() ||
+                              "Пользователь"}
+                          </h3>
+                          <div className="admin-complaint-card-info">
+                            <span>
+                              <i className="fa-solid fa-user"></i>ID:{" "}
+                              {person.id}
+                            </span>
+                            <span>
+                              <i className="fa-solid fa-phone"></i>
+                              {person.numberphone || "Телефон не указан"}
+                            </span>
+                            <span>
+                              <i className="fa-solid fa-id-card"></i>UID:{" "}
+                              {person.uid || "—"}
+                            </span>
+                          </div>
+                          <div className="admin-complaint-level-date">
+                            <strong>
+                              {level === 3
+                                ? "Блокировка навсегда"
+                                : `Срок блокировки: ${level === 1 ? "10 дней" : "30 дней"}`}
+                            </strong>
+                            {isBlocked && level !== 3 && (
+                              <span>
+                                Снять блокировку:{" "}
+                                {formatDate(person.reviewBlockUntil)}
+                              </span>
+                            )}
+                            {isBlocked && level === 3 && (
+                              <span>Дата снятия не установлена</span>
+                            )}
+                            {!isBlocked && (
+                              <span>Сейчас комментарии разрешены</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </>
+          )
+        ) : activeTab === "levels" ? (
+          loading ? (
+            <div className="admin-complaints-empty">Загрузка магазинов...</div>
+          ) : (
+            <>
+              <div className="admin-complaint-level-filters">
+                {[1, 2, 3].map((level) => (
+                  <button
+                    key={level}
+                    className={levelFilter === level ? "active" : ""}
+                    onClick={() => setLevelFilter(level)}
+                  >
+                    {level}-й уровень
+                    <span>
+                      {
+                        businesses.filter(
+                          (business) =>
+                            Number(business.levelcomplaints || 0) === level,
+                        ).length
+                      }
+                    </span>
+                  </button>
+                ))}
+              </div>
+
+              {(() => {
+                const value = search.trim().toLowerCase();
+
+                const levelBusinesses = businesses.filter((business) => {
+                  if (Number(business.levelcomplaints || 0) !== levelFilter) {
+                    return false;
+                  }
+
+                  if (!value) return true;
+
+                  const seller = users.find(
+                    (item) =>
+                      String(item.id) === String(business.userId) ||
+                      String(item.uid) === String(business.userId),
+                  );
+
+                  return [
+                    business.name,
+                    business.userId,
+                    business.adrescompany,
+                    seller?.firstname,
+                    seller?.lastname,
+                    seller?.numberphone,
+                  ]
+                    .filter(Boolean)
+                    .join(" ")
+                    .toLowerCase()
+                    .includes(value);
+                });
+
+                return levelBusinesses.length === 0 ? (
+                  <div className="admin-complaints-empty">
+                    <i className="fa-regular fa-folder-open"></i>
+                    <h3>Магазинов этого уровня нет</h3>
+                    <p>Здесь будут магазины с выбранным уровнем блокировки.</p>
+                  </div>
+                ) : (
+                  <div className="admin-complaints-list">
+                    {levelBusinesses.map((business) => {
+                      const seller = users.find(
+                        (item) =>
+                          String(item.id) === String(business.userId) ||
+                          String(item.uid) === String(business.userId),
+                      );
+
+                      const level = Number(business.levelcomplaints || 0);
+                      const isBlocked = business.status === "Заблокирован";
+
+                      return (
+                        <div
+                          className="admin-complaint-card admin-complaint-level-card"
+                          key={business.id}
+                        >
+                          <div className="admin-complaint-card-top">
+                            <span className="admin-complaint-label">
+                              {level}-Й УРОВЕНЬ БЛОКИРОВКИ
+                            </span>
+                            <span className="admin-complaint-date">
+                              {isBlocked ? "Заблокирован" : "Не заблокирован"}
+                            </span>
+                          </div>
+
+                          <h3>{business.name || "Магазин без названия"}</h3>
+
+                          <div className="admin-complaint-card-info">
+                            <span>
+                              <i className="fa-solid fa-user"></i>
+                              {seller
+                                ? `${seller.firstname || ""} ${seller.lastname || ""}`.trim() ||
+                                  "Продавец"
+                                : `ID продавца: ${business.userId}`}
+                            </span>
+                            <span>
+                              <i className="fa-solid fa-phone"></i>
+                              {seller?.numberphone || "Телефон не указан"}
+                            </span>
+                            <span>
+                              <i className="fa-solid fa-store"></i>
+                              ID магазина: {business.id}
+                            </span>
+                          </div>
+
+                          <div className="admin-complaint-level-date">
+                            <strong>
+                              {level === 3
+                                ? "Блокировка навсегда"
+                                : `Срок блокировки: ${level === 1 ? "10 дней" : "30 дней"}`}
+                            </strong>
+                            {isBlocked && level !== 3 && (
+                              <span>
+                                Снять блокировку:{" "}
+                                {formatDate(business.complaintsBlockUntil)}
+                              </span>
+                            )}
+                            {isBlocked && level === 3 && (
+                              <span>Дата снятия не установлена</span>
+                            )}
+                            {!isBlocked && (
+                              <span>Сейчас магазин не заблокирован</span>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+            </>
+          )
+        ) : activeTab === "unblock" ? (
           loading ? (
             <div className="admin-complaints-empty">Загрузка заявок...</div>
           ) : (
@@ -552,8 +1245,12 @@ function Complaints() {
         {/* МОДАЛЬНОЕ ОКНО ЖАЛОБЫ */}
         {selectedComplaint &&
           (() => {
-            const { buyer, product, business, seller } =
+            const { buyer, product, business, seller, review, reviewAuthor } =
               getComplaintDetails(selectedComplaint);
+
+            const isReviewComplaint =
+              selectedComplaint.type === "review" ||
+              selectedComplaint.targetType === "review";
 
             const productBlocked = product?.status === "Заблокирован";
             const businessBlocked = business?.status === "Заблокирован";
@@ -592,7 +1289,54 @@ function Complaints() {
                     <strong>{selectedComplaint.status || "Новая"}</strong>
                   </div>
 
+                  {isReviewComplaint && (
+                    <div className="admin-complaint-reason-box">
+                      <span>Текст отзыва, на который пожаловались</span>
+                      <strong>
+                        {selectedComplaint.reviewText ||
+                          (typeof review === "string"
+                            ? review
+                            : review?.reviews ||
+                              review?.text ||
+                              "Текст отзыва не найден")}
+                      </strong>
+                    </div>
+                  )}
+
                   <div className="admin-complaint-details-grid">
+                    {isReviewComplaint && (
+                      <div className="admin-complaint-detail">
+                        <span>Автор комментария</span>
+                        <strong>
+                          {reviewAuthor
+                            ? `${reviewAuthor.firstname || ""} ${reviewAuthor.lastname || ""}`.trim() ||
+                              "Пользователь"
+                            : selectedComplaint.reviewAuthor ||
+                              (typeof review === "object" && review
+                                ? `${review.firstname || review.name || ""} ${review.lastname || ""}`.trim()
+                                : "") ||
+                              "Автор не найден"}
+                        </strong>
+                        <small>
+                          ID:{" "}
+                          {reviewAuthor?.id ||
+                            selectedComplaint.reviewAuthorId ||
+                            review?.userId ||
+                            "не сохранён"}
+                        </small>
+                        <small>
+                          Телефон: {reviewAuthor?.numberphone || "Не указан"}
+                        </small>
+                        <small>
+                          Уровень блокировки:{" "}
+                          {Number(reviewAuthor?.reviewComplaintLevel || 0)}
+                        </small>
+                        <small>
+                          Статус комментариев:{" "}
+                          {reviewAuthor?.reviewStatus || "Активен"}
+                        </small>
+                      </div>
+                    )}
                     <div className="admin-complaint-detail">
                       <span>Покупатель</span>
                       <strong>
@@ -640,6 +1384,18 @@ function Complaints() {
                       <strong>{business?.name || "Магазин не найден"}</strong>
                       <small>ID магазина: {selectedComplaint.businessId}</small>
                       <small>Статус: {business?.status || "Не указан"}</small>
+                      <small>
+                        Уровень блокировки:{" "}
+                        {Number(business?.levelcomplaints || 0)}
+                      </small>
+                      {business?.status === "Заблокирован" && (
+                        <small>
+                          Дата снятия:{" "}
+                          {Number(business?.levelcomplaints || 0) === 3
+                            ? "Навсегда"
+                            : formatDate(business?.complaintsBlockUntil)}
+                        </small>
+                      )}
 
                       {business?.adrescompany && (
                         <small>Адрес: {business.adrescompany}</small>
@@ -656,51 +1412,76 @@ function Complaints() {
                     <p>sellerId: {selectedComplaint.sellerId}</p>
                   </div>
 
-                  <div className="admin-complaint-actions">
+                  {isReviewComplaint && (
                     <button
                       className={
-                        productBlocked
-                          ? "admin-complaint-unblock"
-                          : "admin-complaint-block-product"
-                      }
-                      onClick={() => blockTarget("product")}
-                      disabled={blocking || !product}
-                    >
-                      <i
-                        className={
-                          productBlocked
-                            ? "fa-solid fa-lock-open"
-                            : "fa-solid fa-box"
-                        }
-                      ></i>
-
-                      {productBlocked
-                        ? "Снять блокировку товара"
-                        : "Заблокировать товар"}
-                    </button>
-
-                    <button
-                      className={
-                        businessBlocked
+                        reviewAuthor?.reviewStatus === "Заблокирован"
                           ? "admin-complaint-unblock"
                           : "admin-complaint-block-business"
                       }
-                      onClick={() => blockTarget("business")}
-                      disabled={blocking || !business}
+                      onClick={blockReviewAuthor}
+                      disabled={blocking || !reviewAuthor}
                     >
                       <i
                         className={
-                          businessBlocked
+                          reviewAuthor?.reviewStatus === "Заблокирован"
                             ? "fa-solid fa-lock-open"
-                            : "fa-solid fa-store-slash"
+                            : "fa-solid fa-user-lock"
                         }
                       ></i>
-
-                      {businessBlocked
-                        ? "Снять блокировку магазина"
-                        : "Заблокировать магазин"}
+                      {reviewAuthor?.reviewStatus === "Заблокирован"
+                        ? "Снять блокировку комментариев"
+                        : "Заблокировать автора комментария"}
                     </button>
-                  </div>
+                  )}
+
+                  {!isReviewComplaint && (
+                    <div className="admin-complaint-actions">
+                      <button
+                        className={
+                          productBlocked
+                            ? "admin-complaint-unblock"
+                            : "admin-complaint-block-product"
+                        }
+                        onClick={() => blockTarget("product")}
+                        disabled={blocking || !product}
+                      >
+                        <i
+                          className={
+                            productBlocked
+                              ? "fa-solid fa-lock-open"
+                              : "fa-solid fa-box"
+                          }
+                        ></i>
+
+                        {productBlocked
+                          ? "Снять блокировку товара"
+                          : "Заблокировать товар"}
+                      </button>
+
+                      <button
+                        className={
+                          businessBlocked
+                            ? "admin-complaint-unblock"
+                            : "admin-complaint-block-business"
+                        }
+                        onClick={() => blockTarget("business")}
+                        disabled={blocking || !business}
+                      >
+                        <i
+                          className={
+                            businessBlocked
+                              ? "fa-solid fa-lock-open"
+                              : "fa-solid fa-store-slash"
+                          }
+                        ></i>
+
+                        {businessBlocked
+                          ? "Снять блокировку магазина"
+                          : "Заблокировать магазин"}
+                      </button>
+                    </div>
+                  )}
 
                   <button
                     className="admin-complaint-reviewed-btn"

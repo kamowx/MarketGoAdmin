@@ -8823,3 +8823,77 @@
     padding: 10px;
   }
 }
+.admin-complaint-level-filters {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+
+.admin-complaint-level-filters button {
+  min-width: 150px;
+  padding: 13px 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+
+  background: #fff;
+  color: #111;
+  border: 1px solid #ddd;
+  border-radius: 0;
+
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.admin-complaint-level-filters button:hover {
+  border-color: #e32636;
+  color: #e32636;
+}
+
+.admin-complaint-level-filters button.active {
+  background: #e32636;
+  color: #fff;
+  border-color: #e32636;
+}
+
+.admin-complaint-level-filters button span {
+  min-width: 25px;
+  height: 25px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f1f1f1;
+  color: #111;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.admin-complaint-level-filters button.active span {
+  background: #fff;
+  color: #e32636;
+}
+
+@media (max-width: 600px) {
+  .admin-complaint-level-filters {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .admin-complaint-level-filters button {
+    min-width: 0;
+    padding: 11px 7px;
+    gap: 5px;
+    font-size: 12px;
+  }
+
+  .admin-complaint-level-filters button span {
+    min-width: 21px;
+    height: 21px;
+  }
+}
